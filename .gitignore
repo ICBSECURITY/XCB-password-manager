@@ -29,3 +29,5 @@ release/pending.json
 
 release/final-build/
 release/final-publish/
+
+release/mint-publish/
