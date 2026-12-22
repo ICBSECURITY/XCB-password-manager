@@ -39,7 +39,7 @@ def launch_current():
 
     os.execve(
         sys.executable,
-        [sys.executable, str(entrypoint)],
+        [sys.executable, str(entrypoint), *sys.argv[1:]],
         environment,
     )
 

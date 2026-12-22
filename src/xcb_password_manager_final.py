@@ -1,3 +1,4 @@
+import sys
 
 import atexit
 import os
@@ -38,7 +39,7 @@ def get_vault_path():
 VAULT = get_vault_path()
 MAGIC = b"XCB1"
 CLIPBOARD_TIMEOUT = 30
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.0.1"
 
 WALLET_NAME = "XCB Password Manager"
 WALLET_FOLDER = "Passwords"
@@ -673,7 +674,17 @@ def run_xcb_update():
         print("No se pudo actualizar XCB:", error)
 
 def main():
-    print("\n=== XCB PASSWORD MANAGER 3.0 ===")
+    if len(sys.argv) > 1:
+        command = sys.argv[1].lower()
+        if command == "version":
+            print(f"XCB Password Manager {APP_VERSION}")
+            return 0
+        if command == "help":
+            print("Comandos: help, version, lock, update, quit")
+            return 0
+        print("Uso: xcb-password-manager [version|help]")
+        return 2
+    print(f"\n=== XCB PASSWORD MANAGER {APP_VERSION} ===")
 
     if VAULT.exists():
         choice = input(

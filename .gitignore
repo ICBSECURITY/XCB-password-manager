@@ -31,3 +31,9 @@ release/final-build/
 release/final-publish/
 
 release/mint-publish/
+
+# Distribuciones y lanzamientos locales
+release/
+
+# Copias de seguridad de archivos
+*.bak

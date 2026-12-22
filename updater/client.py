@@ -14,7 +14,7 @@ from updater.verifier import (
     UpdateVerificationError,
 )
 
-CURRENT_VERSION = "3.0.0"
+CURRENT_VERSION = "3.0.1"
 from updater.platforms import detect_platform
 CURRENT_PLATFORM = detect_platform()
 MAX_MANIFEST_SIZE = 1024 * 1024

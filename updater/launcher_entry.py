@@ -58,7 +58,7 @@ def main():
         env["XCB_DATA_HOME"] = str(data_home.resolve())
 
         result = subprocess.run(
-            [sys.executable, "-m", "updater.launcher"],
+            [sys.executable, "-m", "updater.launcher", *sys.argv[1:]],
             cwd=str(version_dir),
             env=env,
             check=False,
