@@ -39,10 +39,12 @@ def main():
     manifest = {
         "version": args.version,
         "platform": args.platform,
-        "artifact": archive.name,
-        "url": args.url,
-        "sha256": hashlib.sha256(data).hexdigest(),
-        "size": len(data),
+        "artifact": {
+            "filename": archive.name,
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "size": len(data),
+            "url": args.url,
+        },
     }
     raw = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     signature = base64.b64encode(key.sign(raw))

@@ -247,6 +247,55 @@ def add_credential(data, master_password):
               "pero no se confirmó el guardado en KWallet.")
 
 
+
+def edit_credential(data, master_password):
+    """Actualiza una credencial existente en la bóveda cifrada."""
+    if not data:
+        print("No hay credenciales guardadas.")
+        return
+
+    list_credentials(data)
+
+    try:
+        index = int(input("Número de credencial que deseas editar: ")) - 1
+        if not 0 <= index < len(data):
+            print("Número no válido.")
+            return
+
+        original = data[index]
+        new_password = getpass.getpass("Nueva contraseña del servicio: ")
+        if not new_password:
+            print("La contraseña no puede estar vacía.")
+            return
+
+        confirmation = getpass.getpass("Repite la nueva contraseña: ")
+        if new_password != confirmation:
+            print("Las contraseñas no coinciden. No se realizó ningún cambio.")
+            return
+
+        new_data = [dict(item) for item in data]
+        new_data[index]["password"] = new_password
+
+        try:
+            save_vault(new_data, master_password)
+        except Exception as error:
+            print("No se pudo actualizar la bóveda:", type(error).__name__)
+            print("La credencial original se conserva.")
+            return
+
+        data[:] = new_data
+        print("Contraseña actualizada en la bóveda cifrada.")
+
+        if save_credential_to_kwallet(
+            original["service"], original["username"], new_password
+        ):
+            print("KWallet confirmó la actualización.")
+        else:
+            print("AVISO: KWallet no confirmó la sincronización.")
+
+    except (ValueError, IndexError):
+        print("Número de credencial no válido.")
+
 def list_credentials(data):
     if not data:
         print("No hay credenciales guardadas.")
@@ -274,11 +323,11 @@ def consult_credential(data):
         print("Contraseña: ********")
 
         show = input(
-            "¿Quieres mostrar la contraseña? (s/n): "
+            "¿Quieres copiar la contraseña al portapapeles? (s/n): "
         ).strip().lower()
 
         if show == "s":
-            print("Contraseña:", item["password"])
+            copy_password(item["password"])
 
     except (ValueError, IndexError):
         print("Número no válido.")
@@ -672,6 +721,7 @@ def main():
     6. Copiar contraseña
     7. Guardar contraseña maestra en KWallet
     8. Revelar contraseña maestra desde KWallet
+    9. Editar credencial
     Comandos: help | version | lock | update | quit
     0. Salir
     """)
@@ -717,6 +767,9 @@ def main():
 
             elif option == "8":
                 reveal_master_from_wallet()
+
+            elif option == "9":
+                edit_credential(data, password)
 
             elif option == "0":
                 print("Cerrando XCB Password Manager.")
