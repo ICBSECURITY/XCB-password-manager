@@ -26,3 +26,6 @@ release/publish/
 release/versions/
 release/deployment.json
 release/pending.json
+
+release/final-build/
+release/final-publish/
