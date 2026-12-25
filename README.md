@@ -39,3 +39,6 @@ Las actualizaciones remotas requieren publicaciones válidas en GitHub Releases.
 
 ## Distribución
 El paquete preparado es un archivo `.tar.gz`, no un paquete Debian `.deb`.
+
+OBSERVACIONES
+se esta implementando KDEwallet para que no se tenga que descargarlo aparte admeas de la implementación delo bloqueo automatico y el borrado de 3 0segundos del portapapeles depseus de haver copaido la contrasñea etc este mensaje se borrara despues de haberlo implementado todo lo encesario
