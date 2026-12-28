@@ -58,7 +58,6 @@ jobs:
             --hidden-import xcb_password_manager `
             --hidden-import xcb_idle_lock `
             --collect-submodules gui `
-            --collect-submodules admin `
             --collect-submodules premium `
             --collect-submodules updater `
             --add-data "updater/keys/icb_ed25519_public.pem;updater/keys" `
@@ -67,12 +66,10 @@ jobs:
       - name: Build Linux executable
         if: runner.os == 'Linux'
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed             --name XCBPasswordManager             --paths src --paths .             --hidden-import xcb_password_manager             --hidden-import xcb_idle_lock             --collect-submodules gui             --collect-submodules admin             --collect-submodules premium             --collect-submodules updater             --add-data "updater/keys/icb_ed25519_public.pem:updater/keys"             src/gui/main_window.py
 
       - name: Build macOS application
         if: runner.os == 'macOS'
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed             --name XCBPasswordManager             --paths src --paths .             --hidden-import xcb_password_manager             --hidden-import xcb_idle_lock             --collect-submodules gui             --collect-submodules admin             --collect-submodules premium             --collect-submodules updater             --add-data "updater/keys/icb_ed25519_public.pem:updater/keys"             src/gui/main_window.py
 
       - name: Package Linux build
         if: runner.os == 'Linux'

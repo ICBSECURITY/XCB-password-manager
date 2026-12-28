@@ -30,8 +30,6 @@ from gui.translations import LANGUAGES, language_code, translate
 from gui.notifications import NotificationCenter
 from gui.login_window import LoginWindow
 from updater.gui_worker import UpdateWorker
-from admin.auth import AdminAuth
-from admin.gui import open_admin
 
 
 class CredentialDialog(QDialog):
@@ -171,18 +169,6 @@ class MainWindow(QMainWindow):
             )
             side.addWidget(button)
             self.buttons.append(button)
-
-        # Acceso administrativo local
-        if AdminAuth().is_configured():
-            admin_button = QPushButton('XCB Admin')
-            admin_button.setStyleSheet(
-                'background:#593B72; color:white; font-weight:bold;'
-            )
-            admin_button.clicked.connect(lambda: open_admin(self))
-            side.addWidget(admin_button)
-            self.admin_button = admin_button
-        else:
-            self.admin_button = None
 
         side.addStretch()
         version_label = QLabel("Versión 3.0.1")

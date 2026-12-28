@@ -59,6 +59,7 @@ class AppBundleTests(unittest.TestCase):
     def test_builds_real_app_and_updater_layout(self):
         result = app_bundle.build_app_bundle("3.0.0")
         self.assertTrue((result["directory"] / "app" / "main.py").is_file())
+        self.assertFalse((result["directory"] / "app" / "admin").exists())
         self.assertTrue((result["directory"] / "app" / "xcb_idle_lock.py").is_file())
         self.assertTrue((result["directory"] / "updater" / "launcher.py").is_file())
         self.assertTrue((result["directory"] / "updater" / "paths.py").is_file())

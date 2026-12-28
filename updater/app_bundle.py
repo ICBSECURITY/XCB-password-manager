@@ -161,8 +161,8 @@ def build_app_bundle(version):
             app_dir / "xcb_idle_lock.py",
         )
 
-        # Módulos de administración y Premium.
-        for package_name in ("admin", "premium"):
+        # Solo módulos públicos de Premium; XCB Admin no se distribuye.
+        for package_name in ("premium",):
             package_source = ROOT / package_name
             if package_source.is_dir():
                 _copy_python_tree(

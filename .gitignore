@@ -49,3 +49,6 @@ tools/*.AppImage
 *_private.pem
 *_private.key
 *.key
+# Código administrativo privado: conservar localmente, no publicar.
+/admin/
+/tests/admin/
