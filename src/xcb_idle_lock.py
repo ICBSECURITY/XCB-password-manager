@@ -73,7 +73,7 @@ class IdleSession:
                         remaining = LOCK_AFTER - WARNING_AFTER
                         if not dashboard:
                             sys.stdout.write(
-                                f"\\n[AVISO] Bloqueo en {remaining} segundos si no hay actividad.\\n"
+                                f"\n[AVISO] Bloqueo en {remaining} segundos si no hay actividad.\n"
                             )
                             sys.stdout.flush()
                         self.warning_shown = True

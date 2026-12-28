@@ -12,9 +12,19 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
-    parser.add_argument("--platform", required=True, choices=["parrot-linux", "mint-linux"])
+    parser.add_argument("--platform", required=True, choices=[
+        "parrot-linux",
+        "mint-linux",
+        "linux-x86_64",
+        "linux-arm64",
+        "windows-x86_64",
+        "windows-arm64",
+        "macos-x86_64",
+        "macos-arm64",
+    ])
     parser.add_argument("--archive", required=True)
     parser.add_argument("--url", required=True)
+    parser.add_argument("--notes-file")
     parser.add_argument("--private-key", default="publisher/keys/icb_ed25519_private.pem")
     parser.add_argument("--output", default="release/publish")
     args = parser.parse_args()
@@ -36,9 +46,19 @@ def main():
         raise SystemExit("La clave no es Ed25519.")
 
     data = archive.read_bytes()
+    release_notes = ""
+    if args.notes_file:
+        notes_path = Path(args.notes_file)
+        if notes_path.is_symlink() or not notes_path.is_file():
+            raise SystemExit("Archivo de novedades no válido.")
+        release_notes = notes_path.read_text(encoding="utf-8").strip()
+        if len(release_notes) > 12000:
+            raise SystemExit("Las novedades superan el límite permitido.")
+
     manifest = {
         "version": args.version,
         "platform": args.platform,
+        "release_notes": release_notes,
         "artifact": {
             "filename": archive.name,
             "sha256": hashlib.sha256(data).hexdigest(),

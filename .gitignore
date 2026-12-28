@@ -37,3 +37,15 @@ release/
 
 # Copias de seguridad de archivos
 *.bak
+
+# XCB: copias de seguridad y auditorias locales
+*.bak-*
+*.backup-*
+*.audit_*
+updater/BACKUP_*/
+# Herramientas descargadas y artefactos locales
+tools/*.AppImage
+# Claves privadas: nunca publicar
+*_private.pem
+*_private.key
+*.key

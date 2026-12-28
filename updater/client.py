@@ -15,7 +15,7 @@ from updater.verifier import (
 )
 
 CURRENT_VERSION = "3.0.1"
-from updater.platforms import detect_platform
+from updater.platform_info import detect_platform
 CURRENT_PLATFORM = detect_platform()
 MAX_MANIFEST_SIZE = 1024 * 1024
 MAX_SIGNATURE_SIZE = 256

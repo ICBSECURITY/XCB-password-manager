@@ -31,15 +31,26 @@ class InstallerTests(unittest.TestCase):
             "status": "scheduled",
         }
 
+    def _install_patches(self, system="linux"):
+        return (
+            patch.object(
+                installer, "read_state",
+                return_value={"current": None, "previous": None},
+            ),
+            patch.object(
+                installer, "install_verified_package",
+                side_effect=self.fake_install,
+            ),
+            patch.object(
+                installer, "apply_pending_activation",
+                return_value={"current": "3.0.1", "previous": None},
+            ),
+            patch.object(installer.sys, "platform", system),
+        )
+
     def test_initial_install_creates_launcher(self):
-        with (
-            patch.object(installer, "read_state",
-                         return_value={"current": None, "previous": None}),
-            patch.object(installer, "install_verified_package",
-                         side_effect=self.fake_install),
-            patch.object(installer, "apply_pending_activation",
-                         return_value={"current": "3.0.1", "previous": None}),
-        ):
+        patches = self._install_patches()
+        with patches[0], patches[1], patches[2], patches[3]:
             result = installer.install_initial_package(
                 b"manifest", "signature", "archive", self.bin_dir
             )
@@ -66,10 +77,14 @@ class InstallerTests(unittest.TestCase):
         launcher.write_text("existing", encoding="utf-8")
 
         with (
-            patch.object(installer, "read_state",
-                         return_value={"current": None}),
-            patch.object(installer, "install_verified_package",
-                         side_effect=self.fake_install),
+            patch.object(
+                installer, "read_state",
+                return_value={"current": None},
+            ),
+            patch.object(
+                installer, "install_verified_package",
+                side_effect=self.fake_install,
+            ),
         ):
             with self.assertRaises(DeploymentError):
                 installer.install_initial_package(
@@ -80,19 +95,27 @@ class InstallerTests(unittest.TestCase):
 
     def test_failed_activation_removes_new_launcher(self):
         with (
-            patch.object(installer, "read_state",
-                         return_value={"current": None}),
-            patch.object(installer, "install_verified_package",
-                         side_effect=self.fake_install),
-            patch.object(installer, "apply_pending_activation",
-                         side_effect=DeploymentError("activación fallida")),
+            patch.object(
+                installer, "read_state",
+                return_value={"current": None},
+            ),
+            patch.object(
+                installer, "install_verified_package",
+                side_effect=self.fake_install,
+            ),
+            patch.object(
+                installer, "apply_pending_activation",
+                side_effect=DeploymentError("activación fallida"),
+            ),
         ):
             with self.assertRaises(DeploymentError):
                 installer.install_initial_package(
                     b"manifest", "signature", "archive", self.bin_dir
                 )
 
-        self.assertFalse((self.bin_dir / "xcb-password-manager").exists())
+        self.assertFalse(
+            (self.bin_dir / "xcb-password-manager").exists()
+        )
 
     def test_rejects_relative_bin_directory(self):
         with patch.object(
@@ -101,8 +124,67 @@ class InstallerTests(unittest.TestCase):
         ):
             with self.assertRaises(DeploymentError):
                 installer.install_initial_package(
-                    b"manifest", "signature", "archive", Path("relative-bin")
+                    b"manifest", "signature", "archive",
+                    Path("relative-bin"),
                 )
+
+    def test_windows_refuses_python_script_as_executable(self):
+        patches = self._install_patches("win32")
+        with patches[0], patches[1], patches[2], patches[3]:
+            with self.assertRaises(DeploymentError):
+                installer.install_initial_package(
+                    b"manifest", "signature", "archive", self.bin_dir
+                )
+
+        self.assertFalse(
+            (self.bin_dir / "xcb-password-manager.exe").exists()
+        )
+
+    def test_windows_installs_native_executable(self):
+        native = self.version_dir / "updater" / "launcher_entry.exe"
+        native.write_bytes(b"test executable")
+
+        patches = self._install_patches("win32")
+        with patches[0], patches[1], patches[2], patches[3]:
+            result = installer.install_initial_package(
+                b"manifest", "signature", "archive", self.bin_dir
+            )
+
+        self.assertTrue(
+            (self.bin_dir / "xcb-password-manager.exe").is_file()
+        )
+        self.assertEqual(result["status"], "installed")
+
+    def test_macos_refuses_python_script_as_executable(self):
+        patches = self._install_patches("darwin")
+        with patches[0], patches[1], patches[2], patches[3]:
+            with self.assertRaises(DeploymentError):
+                installer.install_initial_package(
+                    b"manifest", "signature", "archive", self.bin_dir
+                )
+
+        self.assertFalse(
+            (self.bin_dir / "xcb-password-manager").exists()
+        )
+
+    def test_macos_installs_native_executable(self):
+        native = self.version_dir / "updater" / "launcher_entry"
+        native.write_bytes(b"test executable")
+
+        patches = self._install_patches("darwin")
+        with patches[0], patches[1], patches[2], patches[3]:
+            result = installer.install_initial_package(
+                b"manifest", "signature", "archive", self.bin_dir
+            )
+
+        self.assertTrue(
+            (self.bin_dir / "xcb-password-manager").is_file()
+        )
+        self.assertEqual(result["status"], "installed")
+
+    def test_rejects_unsupported_system(self):
+        with self.assertRaises(DeploymentError):
+            installer._launcher_details(self.version_dir, "freebsd")
 
 
 if __name__ == "__main__":

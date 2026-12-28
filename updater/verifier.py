@@ -12,7 +12,16 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_KEY = ROOT / "updater/keys/icb_ed25519_public.pem"
 
-ALLOWED_PLATFORMS = {"parrot-linux", "mint-linux"}
+ALLOWED_PLATFORMS = {
+    "parrot-linux",
+    "mint-linux",
+    "linux-x86_64",
+    "linux-arm64",
+    "windows-x86_64",
+    "windows-arm64",
+    "macos-x86_64",
+    "macos-arm64",
+}
 
 
 class UpdateVerificationError(Exception):
@@ -50,6 +59,13 @@ def verify_manifest(manifest_bytes, signature_b64):
 
         if not isinstance(artifact, dict):
             raise UpdateVerificationError("Artefacto no válido.")
+
+        release_notes = manifest.get("release_notes", "")
+        if (
+            not isinstance(release_notes, str)
+            or len(release_notes) > 12000
+        ):
+            raise UpdateVerificationError("Notas de versión no válidas.")
 
         filename = artifact.get("filename")
         digest = artifact.get("sha256")

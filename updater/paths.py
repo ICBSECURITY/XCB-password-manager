@@ -1,24 +1,17 @@
+"""Rutas centrales de XCB Password Manager."""
+
 import os
-from pathlib import Path
+import sys
 
-
-def _absolute_directory(value, name):
-    path = Path(value).expanduser()
-    if not path.is_absolute():
-        raise RuntimeError(f"{name} debe ser una ruta absoluta.")
-    return path
+from updater.platform_paths import get_data_home as _platform_get_data_home
 
 
 def get_data_home():
-    override = os.environ.get("XCB_DATA_HOME")
-    if override:
-        return _absolute_directory(override, "XCB_DATA_HOME")
-
-    default = Path.home() / ".local" / "share"
-    xdg_value = os.environ.get("XDG_DATA_HOME")
-    base = _absolute_directory(xdg_value, "XDG_DATA_HOME") if xdg_value else default
-
-    return base / "xcb-password-manager"
+    """Obtiene el directorio de datos de XCB para el sistema actual."""
+    return _platform_get_data_home(
+        system=sys.platform,
+        environ=os.environ,
+    )
 
 
 APP_DATA = get_data_home()
