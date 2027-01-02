@@ -1,4 +1,4 @@
-"""Detección de Releases de GitHub, incluidas las versiones preliminares."""
+"""Detección de Releases de GitHub con manifiestos por plataforma."""
 
 import json
 import os
@@ -6,7 +6,7 @@ import re
 import urllib.request
 from urllib.parse import quote
 
-from updater.client import check_update
+from updater.client import check_update, CURRENT_PLATFORM
 from updater.verifier import UpdateVerificationError
 
 DEFAULT_REPOSITORY = "ICBSECURITY/XCB-PASSWORD-MANAGER"
@@ -30,10 +30,33 @@ def repository(repo=None):
     return value
 
 
-def latest_release_tag(repo=None):
-    """Obtiene la Release publicada más reciente, incluidas las prerelease."""
+def _platform(platform=None):
+    value = platform or CURRENT_PLATFORM
+
+    from updater.verifier import ALLOWED_PLATFORMS
+
+    if value not in ALLOWED_PLATFORMS:
+        raise GitHubReleaseError("Plataforma no permitida.")
+    return value
+
+
+def _manifest_names(platform=None):
+    platform = _platform(platform)
+    return (
+        f"manifest-{platform}.json",
+        f"manifest-{platform}.sig",
+    )
+
+
+def latest_release_tag(repo=None, platform=None):
+    """Obtiene la última Release que contiene el manifiesto de esta plataforma."""
     repo = repository(repo)
-    url = f"{GITHUB_API}/repos/{quote(repo, safe='/')}/releases?per_page=20"
+    manifest_name, signature_name = _manifest_names(platform)
+
+    url = (
+        f"{GITHUB_API}/repos/{quote(repo, safe='/')}"
+        "/releases?per_page=20"
+    )
     request = urllib.request.Request(
         url,
         headers={
@@ -45,14 +68,18 @@ def latest_release_tag(repo=None):
 
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            releases = json.loads(response.read(1024 * 1024).decode("utf-8"))
+            releases = json.loads(
+                response.read(1024 * 1024).decode("utf-8")
+            )
     except Exception as error:
         raise GitHubReleaseError(
             f"No se pudo consultar la lista de Releases de GitHub: {error}"
         ) from error
 
     if not isinstance(releases, list):
-        raise GitHubReleaseError("GitHub devolvió una lista de Releases no válida.")
+        raise GitHubReleaseError(
+            "GitHub devolvió una lista de Releases no válida."
+        )
 
     for release in releases:
         if not isinstance(release, dict) or release.get("draft"):
@@ -69,17 +96,18 @@ def latest_release_tag(repo=None):
             if isinstance(asset, dict)
         }
 
-        if {"manifest.json", "manifest.sig"}.issubset(names):
+        if {manifest_name, signature_name}.issubset(names):
             return tag
 
     raise GitHubReleaseError(
-        "No se encontró una Release publicada que contenga "
-        "manifest.json y manifest.sig."
+        f"No se encontró una Release con {manifest_name} "
+        f"y {signature_name}."
     )
 
 
-def release_urls(repo=None, tag=None):
+def release_urls(repo=None, tag=None, platform=None):
     repo = repository(repo)
+    manifest_name, signature_name = _manifest_names(platform)
 
     if tag is None:
         base = (
@@ -98,13 +126,15 @@ def release_urls(repo=None, tag=None):
             + "/"
         )
 
-    return base + "manifest.json", base + "manifest.sig"
+    return base + manifest_name, base + signature_name
 
 
 def check_github_release(repo=None):
     try:
-        tag = latest_release_tag(repo)
-        manifest_url, signature_url = release_urls(repo, tag)
+        tag = latest_release_tag(repo, CURRENT_PLATFORM)
+        manifest_url, signature_url = release_urls(
+            repo, tag, CURRENT_PLATFORM
+        )
         return check_update(manifest_url, signature_url)
     except GitHubReleaseError:
         raise

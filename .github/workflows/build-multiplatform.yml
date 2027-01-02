@@ -19,36 +19,59 @@ jobs:
           - name: Linux-x86_64
             os: ubuntu-22.04
             python: "3.13"
+            platform: linux-x86_64
           - name: Windows-x86_64
             os: windows-latest
             python: "3.13"
-          - name: macOS-native
+            platform: windows-x86_64
+          - name: macOS-Intel
+            os: macos-15-intel
+            python: "3.13"
+            platform: macos-x86_64
+          - name: macOS-ARM64
             os: macos-14
             python: "3.13"
+            platform: macos-arm64
 
     runs-on: ${{ matrix.os }}
 
     steps:
-      - name: Download source
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Configure Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Install Linux build dependencies
+      - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libdbus-1-dev pkg-config
 
-      - name: Install Python dependencies
+      - name: Install build dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-build.txt
 
-      - name: Build Windows executable
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed \
+            --name XCBPasswordManager \
+            --paths src --paths . \
+            --hidden-import xcb_password_manager \
+            --hidden-import xcb_idle_lock \
+            --collect-submodules gui \
+            --collect-submodules premium \
+            --collect-submodules updater \
+            --add-data "updater/keys/icb_ed25519_public.pem:updater/keys" \
+            src/gui/main_window.py
+          cd dist
+          zip -r ../XCB-Password-Manager-${{ matrix.name }}.zip XCBPasswordManager
+
+      - name: Build Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -62,37 +85,119 @@ jobs:
             --collect-submodules updater `
             --add-data "updater/keys/icb_ed25519_public.pem;updater/keys" `
             src/gui/main_window.py
+          Compress-Archive -Path dist/XCBPasswordManager -DestinationPath XCB-Password-Manager-${{ matrix.name }}.zip
 
-      - name: Build Linux executable
-        if: runner.os == 'Linux'
-        run: |
-
-      - name: Build macOS application
+      - name: Build macOS
         if: runner.os == 'macOS'
         run: |
-
-      - name: Package Linux build
-        if: runner.os == 'Linux'
-        run: |
+          pyinstaller --noconfirm --clean --windowed \
+            --name XCBPasswordManager \
+            --paths src --paths . \
+            --hidden-import xcb_password_manager \
+            --hidden-import xcb_idle_lock \
+            --collect-submodules gui \
+            --collect-submodules premium \
+            --collect-submodules updater \
+            --add-data "updater/keys/icb_ed25519_public.pem:updater/keys" \
+            src/gui/main_window.py
           cd dist
-          zip -r ../XCB-Password-Manager-Linux-x86_64.zip XCBPasswordManager
-
-      - name: Package Windows build
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Compress-Archive -Path dist/XCBPasswordManager -DestinationPath XCB-Password-Manager-Windows-x86_64.zip
-
-      - name: Package macOS build
-        if: runner.os == 'macOS'
-        run: |
-          cd dist
-          zip -r ../XCB-Password-Manager-macOS-native.zip XCBPasswordManager.app
+          zip -r ../XCB-Password-Manager-${{ matrix.name }}.zip XCBPasswordManager.app
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: XCB-Password-Manager-${{ matrix.name }}
-          path: XCB-Password-Manager-*.zip
+          path: XCB-Password-Manager-${{ matrix.name }}.zip
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install signing dependency
+        run: python -m pip install cryptography==43.0.0
+
+      - name: Download all builds
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: XCB-Password-Manager-*
+          merge-multiple: true
+
+      - name: Generate signed manifests
+        env:
+          XCB_ED25519_PRIVATE_KEY: ${{ secrets.XCB_ED25519_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$XCB_ED25519_PRIVATE_KEY" ]; then
+            echo "Falta el secreto XCB_ED25519_PRIVATE_KEY."
+            exit 1
+          fi
+
+          KEY_FILE="$RUNNER_TEMP/icb_ed25519_private.pem"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s' "$XCB_ED25519_PRIVATE_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          OUTPUT="release-assets/manifests"
+          BASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          mkdir -p "$OUTPUT"
+
+          python updater/publish_release.py \
+            --version "$VERSION" \
+            --platform linux-x86_64 \
+            --archive release-assets/XCB-Password-Manager-Linux-x86_64.zip \
+            --url "${BASE_URL}/XCB-Password-Manager-Linux-x86_64.zip" \
+            --private-key "$KEY_FILE" \
+            --output "$OUTPUT"
+
+          python updater/publish_release.py \
+            --version "$VERSION" \
+            --platform windows-x86_64 \
+            --archive release-assets/XCB-Password-Manager-Windows-x86_64.zip \
+            --url "${BASE_URL}/XCB-Password-Manager-Windows-x86_64.zip" \
+            --private-key "$KEY_FILE" \
+            --output "$OUTPUT"
+
+          python updater/publish_release.py \
+            --version "$VERSION" \
+            --platform macos-x86_64 \
+            --archive release-assets/XCB-Password-Manager-macOS-Intel.zip \
+            --url "${BASE_URL}/XCB-Password-Manager-macOS-Intel.zip" \
+            --private-key "$KEY_FILE" \
+            --output "$OUTPUT"
+
+          python updater/publish_release.py \
+            --version "$VERSION" \
+            --platform macos-arm64 \
+            --archive release-assets/XCB-Password-Manager-macOS-ARM64.zip \
+            --url "${BASE_URL}/XCB-Password-Manager-macOS-ARM64.zip" \
+            --private-key "$KEY_FILE" \
+            --output "$OUTPUT"
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$GITHUB_REF_NAME" || \
+            gh release create "$GITHUB_REF_NAME" \
+              --title "XCB Password Manager $GITHUB_REF_NAME" \
+              --generate-notes
+          gh release upload "$GITHUB_REF_NAME" \
+            release-assets/*.zip release-assets/manifests/* --clobber

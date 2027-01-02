@@ -16,7 +16,10 @@ def resolve_current_entrypoint():
     if version_dir.is_symlink() or not version_dir.is_dir():
         raise DeploymentError("La carpeta de la versión activa no es válida.")
 
-    entrypoint = version_dir / "app" / "main.py"
+    app_dir = version_dir / "app"
+    entrypoint = app_dir / "main.py"
+    if app_dir.is_symlink() or not app_dir.is_dir():
+        raise DeploymentError("El directorio app no es válido o es un enlace simbólico.")
     if entrypoint.is_symlink() or not entrypoint.is_file():
         raise DeploymentError("No existe el punto de entrada de la versión activa.")
 

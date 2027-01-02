@@ -50,6 +50,12 @@ class PackageInstallerTests(unittest.TestCase):
         with self.assertRaises(DeploymentError):
             package_installer.prepare_package(archive, "3.0.1")
 
+    def test_reject_package_without_app_entrypoint(self):
+        archive = self.make_archive("main.py")
+        with self.assertRaises(DeploymentError):
+            package_installer.prepare_package(archive, "3.0.1")
+        self.assertFalse((self.versions / "3.0.1").exists())
+
     def test_reject_invalid_version(self):
         archive = self.make_archive("main.py")
         with self.assertRaises(DeploymentError):

@@ -154,7 +154,7 @@ def _main():
         except (OSError, ValueError, TypeError):
             confirmed = False
 
-    if confirmed or result == 0:
+    if confirmed:
         trial_file.unlink(missing_ok=True)
         confirmed_file.unlink(missing_ok=True)
         return result

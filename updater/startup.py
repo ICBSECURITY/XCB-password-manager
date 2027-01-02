@@ -18,6 +18,11 @@ def _confirmed_path():
     return STATE.parent / "startup_confirmed.json"
 
 
+def _reject_symlink(path):
+    if Path(path).is_symlink():
+        raise DeploymentError("El archivo de control no puede ser un enlace simbólico.")
+
+
 def _atomic_json(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -36,13 +41,18 @@ def _atomic_json(path, data):
 
 
 def schedule_activation(version):
+    _reject_symlink(PENDING)
     if not valid_version(version):
         raise DeploymentError("Versión no válida.")
     candidate = VERSIONS / version
     if candidate.is_symlink() or not candidate.is_dir():
         raise DeploymentError("La versión preparada no está disponible.")
-    if not any(candidate.iterdir()):
-        raise DeploymentError("La versión preparada está vacía.")
+    app_dir = candidate / "app"
+    entrypoint = app_dir / "main.py"
+    if app_dir.is_symlink() or not app_dir.is_dir():
+        raise DeploymentError("El directorio app no es válido o es un enlace simbólico.")
+    if entrypoint.is_symlink() or not entrypoint.is_file():
+        raise DeploymentError("La versión no contiene app/main.py válido.")
     if PENDING.exists():
         raise DeploymentError("Ya existe una activación pendiente.")
     _atomic_json(PENDING, {"version": version})
@@ -50,6 +60,7 @@ def schedule_activation(version):
 
 
 def apply_pending_activation():
+    _reject_symlink(PENDING)
     if not PENDING.exists():
         return None
 
@@ -63,10 +74,20 @@ def apply_pending_activation():
         candidate = VERSIONS / version
         if candidate.is_symlink() or not candidate.is_dir():
             raise DeploymentError("La versión pendiente no está disponible.")
-        if not any(candidate.iterdir()):
-            raise DeploymentError("La versión pendiente está vacía.")
+        app_dir = candidate / "app"
+        entrypoint = app_dir / "main.py"
+        if app_dir.is_symlink() or not app_dir.is_dir():
+            raise DeploymentError("El directorio app no es válido o es un enlace simbólico.")
+        if entrypoint.is_symlink() or not entrypoint.is_file():
+            raise DeploymentError("La versión no contiene app/main.py válido.")
+        from updater.deployment import read_state
 
-        previous = activate_version(version)
+        current_state = read_state()
+
+        if current_state.get("current") == version:
+            previous = current_state.get("previous")
+        else:
+            previous = activate_version(version)
 
         if valid_version(previous):
             try:
@@ -92,19 +113,19 @@ def apply_pending_activation():
 
 
 def confirm_startup():
-    trial_path = _trial_path()
-    if not trial_path.is_file():
-        return False
-
     try:
+        _reject_symlink(STATE)
+        _reject_symlink(_trial_path())
+        _reject_symlink(_confirmed_path())
+        trial_path = _trial_path()
+        if not trial_path.is_file():
+            return False
         trial = json.loads(trial_path.read_text(encoding="utf-8"))
         state = json.loads(STATE.read_text(encoding="utf-8"))
         version = trial.get("version") if isinstance(trial, dict) else None
-
-        if not valid_version(version) or state.get("current") != version:
+        if not isinstance(state, dict) or not valid_version(version) or state.get("current") != version:
             return False
-
         _atomic_json(_confirmed_path(), {"version": version})
         return True
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, DeploymentError):
         return False

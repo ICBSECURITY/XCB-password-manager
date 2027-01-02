@@ -33,8 +33,9 @@ class StartupTests(unittest.TestCase):
 
     def prepare(self, version):
         folder = self.versions / version
-        folder.mkdir(parents=True)
-        (folder / "VERSION.txt").write_text(version)
+        entrypoint = folder / "app" / "main.py"
+        entrypoint.parent.mkdir(parents=True)
+        entrypoint.write_text("", encoding="utf-8")
 
     def test_schedule_and_apply(self):
         self.prepare("3.0.1")
@@ -77,6 +78,26 @@ class StartupTests(unittest.TestCase):
         self.assertFalse(self.state.exists())
         pending = json.loads(self.pending.read_text())
         self.assertEqual(pending, {"version": "3.0.2"})
+
+
+    def test_retry_after_activation_preserves_vault(self):
+        self.prepare("3.0.0")
+        self.prepare("3.0.1")
+        deployment.activate_version("3.0.0")
+
+        startup.schedule_activation("3.0.1")
+        deployment.activate_version("3.0.1")
+
+        vault = self.base / "vault.bin"
+        original_vault = b"XCB-VAULT-TEST-DATA"
+        vault.write_bytes(original_vault)
+
+        result = startup.apply_pending_activation()
+
+        self.assertEqual(result["current"], "3.0.1")
+        self.assertEqual(result["previous"], "3.0.0")
+        self.assertFalse(self.pending.exists())
+        self.assertEqual(vault.read_bytes(), original_vault)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -60,7 +60,7 @@ def fetch_bytes(url, limit):
 
 def version_tuple(value):
     if not isinstance(value, str) or not re.fullmatch(
-        r"\d+\.\d+\.\d+", value
+            r"\d+\.\d+\.\d+", value
     ):
         raise UpdateVerificationError("Versión no válida.")
     return tuple(int(part) for part in value.split("."))

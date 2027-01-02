@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,8 +27,9 @@ class DeploymentTests(unittest.TestCase):
 
     def prepare(self, version):
         folder = self.versions / version
-        folder.mkdir(parents=True)
-        (folder / "VERSION.txt").write_text(version)
+        entrypoint = folder / "app" / "main.py"
+        entrypoint.parent.mkdir(parents=True)
+        entrypoint.write_text("# test entrypoint\n", encoding="utf-8")
         return folder
 
     def test_activate_and_rollback(self):
@@ -49,11 +51,36 @@ class DeploymentTests(unittest.TestCase):
     def test_reject_symlink(self):
         self.versions.mkdir(parents=True)
         target = self.base / "outside"
-        target.mkdir()
-        (target / "VERSION.txt").write_text("3.0.2")
+        (target / "app").mkdir(parents=True)
+        (target / "app" / "main.py").write_text("test", encoding="utf-8")
         (self.versions / "3.0.2").symlink_to(target)
         with self.assertRaises(deployment.DeploymentError):
             deployment.activate_version("3.0.2")
+
+    def test_reject_version_without_entrypoint(self):
+        folder = self.versions / "3.0.3"
+        folder.mkdir(parents=True)
+        (folder / "VERSION.txt").write_text("3.0.3", encoding="utf-8")
+        with self.assertRaises(deployment.DeploymentError):
+            deployment.activate_version("3.0.3")
+
+    def test_reject_invalid_state_version(self):
+        self.state.write_text(
+            json.dumps({"current": "../outside", "previous": None}),
+            encoding="utf-8",
+        )
+        with self.assertRaises(deployment.DeploymentError):
+            deployment.read_state()
+
+    def test_reject_symlink_state(self):
+        target = self.base / "outside.json"
+        target.write_text(
+            json.dumps({"current": None, "previous": None}),
+            encoding="utf-8",
+        )
+        self.state.symlink_to(target)
+        with self.assertRaises(deployment.DeploymentError):
+            deployment.read_state()
 
 
 if __name__ == "__main__":

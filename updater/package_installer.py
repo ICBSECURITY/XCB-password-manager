@@ -89,6 +89,13 @@ def prepare_package(archive, version):
         if not any(temporary.iterdir()):
             raise DeploymentError("El paquete está vacío.")
 
+        app_dir = temporary / "app"
+        entrypoint = app_dir / "main.py"
+        if app_dir.is_symlink() or not app_dir.is_dir():
+            raise DeploymentError("El directorio app no es válido o es un enlace simbólico.")
+        if entrypoint.is_symlink() or not entrypoint.is_file():
+            raise DeploymentError("El paquete no contiene app/main.py válido.")
+
         temporary.rename(destination)
         return destination
 

@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from updater.launcher_entry import get_data_home, main
@@ -72,6 +73,63 @@ class LauncherEntryTests(unittest.TestCase):
         (self.updater / "launcher.py").unlink()
         (self.updater / "launcher.py").symlink_to(target)
         self.assertEqual(main(), 1)
+
+
+    def test_rolls_back_without_confirmation_and_preserves_vault(self):
+        previous = "3.0.0"
+        old_dir = self.data / "versions" / previous / "updater"
+        old_dir.mkdir(parents=True)
+        (old_dir / "__init__.py").write_text("", encoding="utf-8")
+        (old_dir / "launcher.py").write_text("", encoding="utf-8")
+        (self.data / "startup_trial.json").write_text(
+            json.dumps({"version": self.version, "previous": previous}),
+            encoding="utf-8",
+        )
+        vault = self.data / "vault.bin"
+        vault.write_bytes(b"XCB-VAULT-TEST-DATA")
+        calls = []
+
+        def fake_run(command, **kwargs):
+            calls.append(command)
+            return subprocess.CompletedProcess(command, 0)
+
+        with unittest.mock.patch(
+            "updater.launcher_entry.subprocess.run", side_effect=fake_run
+        ):
+            self.assertEqual(main(), 0)
+
+        state = json.loads((self.data / "deployment.json").read_text())
+        self.assertEqual(state["current"], previous)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(vault.read_bytes(), b"XCB-VAULT-TEST-DATA")
+
+    def test_keeps_new_version_with_explicit_confirmation(self):
+        previous = "3.0.0"
+        old_dir = self.data / "versions" / previous / "updater"
+        old_dir.mkdir(parents=True)
+        (old_dir / "__init__.py").write_text("", encoding="utf-8")
+        (old_dir / "launcher.py").write_text("", encoding="utf-8")
+        (self.data / "startup_trial.json").write_text(
+            json.dumps({"version": self.version, "previous": previous}),
+            encoding="utf-8",
+        )
+        vault = self.data / "vault.bin"
+        vault.write_bytes(b"XCB-VAULT-TEST-DATA")
+
+        def fake_run(command, **kwargs):
+            (self.data / "startup_confirmed.json").write_text(
+                json.dumps({"version": self.version}), encoding="utf-8"
+            )
+            return subprocess.CompletedProcess(command, 0)
+
+        with unittest.mock.patch(
+            "updater.launcher_entry.subprocess.run", side_effect=fake_run
+        ):
+            self.assertEqual(main(), 0)
+
+        state = json.loads((self.data / "deployment.json").read_text())
+        self.assertEqual(state["current"], self.version)
+        self.assertEqual(vault.read_bytes(), b"XCB-VAULT-TEST-DATA")
 
 
 if __name__ == "__main__":
